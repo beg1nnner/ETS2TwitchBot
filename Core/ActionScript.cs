@@ -162,7 +162,7 @@ public static class ActionScript
         => s.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
     private static bool TryNum(string s, out double v)
-        => double.TryParse(s.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out v);
+        => double.TryParse(s.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out v) && double.IsFinite(v);
 
     private static bool CheckKeys(ParseResult res, int ln, string[] keys, Func<string, bool>? exists)
     {

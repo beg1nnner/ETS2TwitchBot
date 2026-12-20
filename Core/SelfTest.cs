@@ -124,6 +124,44 @@ public static class SelfTest
             Check("импорт: нормальные настройки принимаются", AppSettings.Parse(File.ReadAllText(tmp), out _) != null);
             try { File.Delete(tmp); } catch { }
 
+            // 1.6.0: телеметрия, профили, оформление, свободное голосование и управление очередью.
+            var telemetry = TelemetryService.Parse(""" 
+                {"game":{"connected":true,"gameName":"ETS2","paused":false},
+                "truck":{"speed":87,"fuel":320,"fuelCapacity":500,"wearEngine":0.12,"engineOn":true,"odometer":100},
+                "navigation":{"estimatedDistance":243000},"job":{"destinationCity":"Berlin"},"trailer":{"name":"Груз"}}
+                """);
+            Check("телеметрия: единицы измерения", telemetry.Live && telemetry.Speed==87 && Math.Abs((telemetry.FuelPercent??0)-64)<0.001 && telemetry.DistanceKm==243 && Math.Abs((telemetry.Damage??0)-12)<0.001 && telemetry.Destination=="Berlin");
+            Check("телеметрия: нет связи", !TelemetryService.Parse("{\"game\":{\"connected\":false}}").Live);
+            Check("телеметрия: локальный источник", TelemetryService.LocalUri("http://localhost:25555/api/ets2/telemetry",out _) && !TelemetryService.LocalUri("https://example.com",out _));
+            var ride = new RideProgress();
+            ride.SetTask(0);
+            ride.Observe(telemetry);
+            for (int km=1;km<=11;km++) ride.Observe(telemetry with { Odometer=100+km });
+            Check("телеметрия: задание и достижение", ride.Summary().Distance==11 && ride.Summary().TasksCompleted==1 && ride.Achievements.Contains("10 км"));
+            var route = new RoutePoll();
+            Check("маршрут: старт и один голос",route.Start(new[]{"Berlin","Prague"},30) && route.Cast("a",1) && route.Cast("a",2) && route.Snapshot().Votes.SequenceEqual(new[]{0,1}));
+            route.Cancel();
+            Check("маршрут: отмена",!route.Snapshot().Active);
+            var custom = Defaults.Create(); custom.Twitch.ClientId="my-id";custom.Twitch.ClientSecret="private-example";custom.Advanced.Mode="Спокойный";
+            var exported=custom.ExportPublic();
+            Check("экспорт: без секретов", !exported.Contains("private-example") && !exported.Contains("my-id") && AppSettings.Parse(exported,out _)?.Advanced.Mode=="Спокойный");
+            string encrypted=SecretStorage.Protect("private-example");
+            Check("DPAPI: обратимость",encrypted!="private-example" && SecretStorage.Read(encrypted)=="private-example");
+            custom.Advanced.OverlayAccent="</style>";custom.Advanced.OverlayFontSize=900;
+            Check("оверлей: проверка оформления",OverlayAppearance.Values(custom.Advanced).Accent=="#7C5CFF" && OverlayAppearance.Values(custom.Advanced).Size==40);
+            var pauseRunner=new ActionRunner(custom,new KeySender{DryRun=true});
+            pauseRunner.SetPaused(true);
+            using(var pauseCts=new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(4)))
+            {
+                var pauseTask=pauseRunner.RunAsync(pauseCts.Token);
+                var queued=new QueuedAction{Source=ActionSource.Test,Title="local",Steps=ActionScript.Parse("wait 0.02").Steps};
+                pauseRunner.EnqueueAsync(queued).GetAwaiter().GetResult();
+                System.Threading.Thread.Sleep(120);
+                Check("пауза: очередь сохранена",pauseRunner.IsPaused && pauseRunner.Current==null && pauseRunner.Snapshot().Length==1);
+                Check("пауза: отмена выбранного",pauseRunner.RemoveAsync(queued.Id).GetAwaiter().GetResult() && pauseRunner.Snapshot().Length==0);
+                pauseRunner.SetPaused(false);pauseCts.Cancel();pauseTask.GetAwaiter().GetResult();
+            }
+
             // 6. выполнение действия (без реальных нажатий)
             var keys = new KeySender { DryRun = true };
             var runner = new ActionRunner(s, keys);
@@ -238,6 +276,9 @@ public static class SelfTest
                 var topPage = http.GetStringAsync("http://localhost:39172/top").GetAwaiter().GetResult();
                 var topJson = http.GetStringAsync("http://localhost:39172/top-data?mode=session&n=3").GetAwaiter().GetResult();
                 Check("оверлей: топ мучителей", topPage.Contains("/top-data") && topJson.Contains("\"items\""));
+                var telemetryHtml = http.GetStringAsync("http://localhost:39172/telemetry").GetAwaiter().GetResult();
+                var telemetryJson = http.GetStringAsync("http://localhost:39172/telemetry-data").GetAwaiter().GetResult();
+                Check("оверлей: телеметрия",telemetryHtml.Contains("/telemetry-data") && telemetryJson.Contains("\"live\":false"));
                 var voteHtml = http.GetStringAsync("http://localhost:39172/vote").GetAwaiter().GetResult();
                 var voteJson = http.GetStringAsync("http://localhost:39172/vote-data").GetAwaiter().GetResult();
                 var goalHtml = http.GetStringAsync("http://localhost:39172/goal").GetAwaiter().GetResult();

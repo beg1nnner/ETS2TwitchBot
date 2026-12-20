@@ -3,9 +3,9 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Мастер настройки ETS2 Twitch Bot" Width="660" Height="620"
         WindowStartupLocation="CenterOwner" WindowStyle="None" ResizeMode="NoResize"
-        Background="{StaticResource BgBrush}" Foreground="{StaticResource TextBrush}" FontFamily="Segoe UI"
+        Background="{DynamicResource BgBrush}" Foreground="{DynamicResource TextBrush}" FontFamily="Segoe UI"
         UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
-    <Border BorderBrush="{StaticResource BorderBrush2}" BorderThickness="1">
+    <Border BorderBrush="{DynamicResource BorderBrush2}" BorderThickness="1">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="40"/>
@@ -14,7 +14,7 @@
             </Grid.RowDefinitions>
 
             <Grid Grid.Row="0" Background="#0A0B10" MouseLeftButtonDown="Header_MouseDown">
-                <TextBlock Text="Мастер настройки" FontSize="12" Foreground="{StaticResource MutedBrush}"
+                <TextBlock Text="Мастер настройки" FontSize="12" Foreground="{DynamicResource MutedBrush}"
                            VerticalAlignment="Center" Margin="16,0,0,0"/>
                 <Button HorizontalAlignment="Right" Style="{StaticResource CloseButton}" Content="&#x2715;" FontSize="12" Click="Close_Click"/>
             </Grid>
@@ -110,7 +110,7 @@
 
             <Grid Grid.Row="2" Margin="34,8,34,20">
                 <TextBlock x:Name="StepLabel" Style="{StaticResource Muted}" VerticalAlignment="Center"/>
-                <TextBlock x:Name="Hint" Foreground="{StaticResource RedBrush}" FontSize="12" Margin="110,0,230,0"
+                <TextBlock x:Name="Hint" Foreground="{DynamicResource RedBrush}" FontSize="12" Margin="110,0,230,0"
                            VerticalAlignment="Center" TextWrapping="Wrap"/>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                     <Button x:Name="BackBtn" Content="Назад" Click="Back_Click" Margin="0,0,10,0" Height="40" MinWidth="90"/>

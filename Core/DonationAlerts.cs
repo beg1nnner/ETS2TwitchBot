@@ -41,7 +41,7 @@ public sealed class DonationAuth
         try
         {
             if (File.Exists(Paths.DonationTokens))
-                _tok = JsonSerializer.Deserialize<DaTokens>(File.ReadAllText(Paths.DonationTokens));
+                _tok = JsonSerializer.Deserialize<DaTokens>(SecretStorage.ReadTokenFile(Paths.DonationTokens));
             if (_tok != null && !string.Equals(_tok.ClientId, _cfg.ClientId.Trim(), StringComparison.Ordinal)) _tok = null;
         }
         catch { _tok = null; }
@@ -133,7 +133,7 @@ public sealed class DonationAuth
             ExpiresAtUtc = DateTime.UtcNow.AddSeconds(expires),
             ClientId = _cfg.ClientId.Trim(),
         };
-        File.WriteAllText(Paths.DonationTokens, JsonSerializer.Serialize(_tok));
+        SecretStorage.WriteTokenFile(Paths.DonationTokens, JsonSerializer.Serialize(_tok));
     }
 }
 

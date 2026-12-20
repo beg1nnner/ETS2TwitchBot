@@ -42,7 +42,7 @@
     </Style>
 
     <Style x:Key="Muted" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-        <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
         <Setter Property="FontSize" Value="12"/>
     </Style>
 
@@ -57,14 +57,14 @@
     </Style>
 
     <Style x:Key="FieldLabel" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-        <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
         <Setter Property="FontSize" Value="12"/>
         <Setter Property="Margin" Value="0,10,0,4"/>
     </Style>
 
     <Style x:Key="Card" TargetType="Border">
-        <Setter Property="Background" Value="{StaticResource SurfaceBrush}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource BorderBrush2}"/>
+        <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush2}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="CornerRadius" Value="12"/>
         <Setter Property="Padding" Value="18"/>
@@ -72,7 +72,7 @@
 
     <!-- ===== Кнопки ===== -->
     <Style TargetType="Button">
-        <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
         <Setter Property="FontFamily" Value="Segoe UI"/>
         <Setter Property="FontSize" Value="13"/>
         <Setter Property="Padding" Value="16,9"/>
@@ -85,7 +85,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bd" CornerRadius="9" BorderThickness="1" BorderBrush="{StaticResource BorderBrush2}"
+                    <Border x:Name="Bd" CornerRadius="9" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush2}"
                             Padding="{TemplateBinding Padding}">
                         <Border.Background>
                             <SolidColorBrush x:Name="BgBrushLocal" Color="#1C1F2B"/>
@@ -143,7 +143,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bd" CornerRadius="9" Padding="{TemplateBinding Padding}" Background="{StaticResource AccentGradient}">
+                    <Border x:Name="Bd" CornerRadius="9" Padding="{TemplateBinding Padding}" Background="{DynamicResource AccentGradient}">
                         <Grid>
                             <Border x:Name="Shine" CornerRadius="9" Background="White" Opacity="0"/>
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -239,7 +239,7 @@
     <Style x:Key="TitleButton" TargetType="Button">
         <Setter Property="Width" Value="46"/>
         <Setter Property="Height" Value="36"/>
-        <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="Template">
@@ -280,7 +280,7 @@
 
     <!-- ===== Навигация ===== -->
     <Style x:Key="NavButton" TargetType="RadioButton">
-        <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
         <Setter Property="FontFamily" Value="Segoe UI"/>
         <Setter Property="FontSize" Value="14"/>
         <Setter Property="Cursor" Value="Hand"/>
@@ -292,7 +292,7 @@
                     <Grid Height="42">
                         <Border x:Name="Bg" CornerRadius="9" Background="#2A2E40" Opacity="0"/>
                         <Border x:Name="Bar" Width="4" Height="22" CornerRadius="2" HorizontalAlignment="Left"
-                                Background="{StaticResource AccentGradient}" Opacity="0" Margin="0,0,0,0"
+                                Background="{DynamicResource AccentGradient}" Opacity="0" Margin="0,0,0,0"
                                 RenderTransformOrigin="0.5,0.5">
                             <Border.RenderTransform><ScaleTransform ScaleY="0.2"/></Border.RenderTransform>
                         </Border>
@@ -313,7 +313,7 @@
                             </Trigger.ExitActions>
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
                             <Trigger.EnterActions>
                                 <BeginStoryboard><Storyboard>
                                     <DoubleAnimation Storyboard.TargetName="Bar" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.2"/>
@@ -337,9 +337,9 @@
 
     <!-- ===== Поля ввода ===== -->
     <Style TargetType="TextBox">
-        <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
-        <Setter Property="CaretBrush" Value="{StaticResource TextBrush}"/>
-        <Setter Property="SelectionBrush" Value="{StaticResource AccentBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        <Setter Property="CaretBrush" Value="{DynamicResource TextBrush}"/>
+        <Setter Property="SelectionBrush" Value="{DynamicResource AccentBrush}"/>
         <Setter Property="FontFamily" Value="Segoe UI"/>
         <Setter Property="FontSize" Value="13"/>
         <Setter Property="Padding" Value="10,8"/>
@@ -347,7 +347,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TextBox">
-                    <Border x:Name="Bd" CornerRadius="8" Background="{StaticResource Surface2Brush}" BorderThickness="1">
+                    <Border x:Name="Bd" CornerRadius="8" Background="{DynamicResource Surface2Brush}" BorderThickness="1">
                         <Border.BorderBrush>
                             <SolidColorBrush x:Name="BorderLocal" Color="#2A2E3E"/>
                         </Border.BorderBrush>
@@ -377,9 +377,9 @@
     </Style>
 
     <Style TargetType="PasswordBox">
-        <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
-        <Setter Property="CaretBrush" Value="{StaticResource TextBrush}"/>
-        <Setter Property="SelectionBrush" Value="{StaticResource AccentBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        <Setter Property="CaretBrush" Value="{DynamicResource TextBrush}"/>
+        <Setter Property="SelectionBrush" Value="{DynamicResource AccentBrush}"/>
         <Setter Property="FontFamily" Value="Segoe UI"/>
         <Setter Property="FontSize" Value="13"/>
         <Setter Property="Padding" Value="10,8"/>
@@ -387,7 +387,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="PasswordBox">
-                    <Border x:Name="Bd" CornerRadius="8" Background="{StaticResource Surface2Brush}" BorderThickness="1">
+                    <Border x:Name="Bd" CornerRadius="8" Background="{DynamicResource Surface2Brush}" BorderThickness="1">
                         <Border.BorderBrush>
                             <SolidColorBrush x:Name="BorderLocal" Color="#2A2E3E"/>
                         </Border.BorderBrush>
@@ -414,7 +414,7 @@
 
     <!-- ===== Переключатель (CheckBox как свитч) ===== -->
     <Style TargetType="CheckBox">
-        <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
         <Setter Property="FontFamily" Value="Segoe UI"/>
         <Setter Property="FontSize" Value="13"/>
         <Setter Property="Cursor" Value="Hand"/>
@@ -502,13 +502,13 @@
     <Style TargetType="ListBox">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderThickness" Value="0"/>
-        <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
         <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
         <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
     </Style>
 
     <Style TargetType="ListBoxItem">
-        <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
         <Setter Property="Padding" Value="12,9"/>
         <Setter Property="Margin" Value="0,2"/>
         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
@@ -537,7 +537,7 @@
 
     <!-- ===== ComboBox ===== -->
     <Style TargetType="ComboBoxItem">
-        <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
         <Setter Property="Padding" Value="10,8"/>
         <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="Template">
@@ -560,7 +560,7 @@
     </Style>
 
     <Style TargetType="ComboBox">
-        <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
         <Setter Property="FontFamily" Value="Segoe UI"/>
         <Setter Property="FontSize" Value="13"/>
         <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
@@ -572,8 +572,8 @@
                                       IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
                             <ToggleButton.Template>
                                 <ControlTemplate TargetType="ToggleButton">
-                                    <Border CornerRadius="8" Background="{StaticResource Surface2Brush}" BorderThickness="1"
-                                            BorderBrush="{StaticResource BorderBrush2}" Padding="10,8">
+                                    <Border CornerRadius="8" Background="{DynamicResource Surface2Brush}" BorderThickness="1"
+                                            BorderBrush="{DynamicResource BorderBrush2}" Padding="10,8">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*"/>
@@ -610,7 +610,7 @@
 
     <Style TargetType="ToolTip">
         <Setter Property="Background" Value="#1C1F2B"/>
-        <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
         <Setter Property="BorderBrush" Value="#2A2E3E"/>
         <Setter Property="Padding" Value="10,6"/>
     </Style>

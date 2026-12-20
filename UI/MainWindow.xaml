@@ -3,13 +3,13 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="ETS2 Twitch Bot" Width="1120" Height="740" MinWidth="960" MinHeight="640"
         WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="CanResize"
-        Background="{StaticResource BgBrush}" Foreground="{StaticResource TextBrush}" FontFamily="Segoe UI" UseLayoutRounding="True"
+        Background="{DynamicResource BgBrush}" Foreground="{DynamicResource TextBrush}" FontFamily="Segoe UI" UseLayoutRounding="True"
         TextOptions.TextFormattingMode="Display">
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="40" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
     </WindowChrome.WindowChrome>
 
-    <Border x:Name="RootBorder" Background="{StaticResource BgBrush}">
+    <Border x:Name="RootBorder" Background="{DynamicResource BgBrush}">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="40"/>
@@ -18,10 +18,10 @@
             </Grid.RowDefinitions>
 
             <!-- ===== Заголовок окна ===== -->
-            <Grid Grid.Row="0" Background="#0A0B10">
+            <Grid Grid.Row="0" Background="{DynamicResource SurfaceBrush}">
                 <StackPanel Orientation="Horizontal" Margin="14,0,0,0" VerticalAlignment="Center">
                     <Image x:Name="TitleIcon" Width="18" Height="18" Margin="0,0,10,0"/>
-                    <TextBlock Text="ETS2 Twitch Bot" FontSize="12" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+                    <TextBlock Text="ETS2 Twitch Bot" FontSize="12" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" WindowChrome.IsHitTestVisibleInChrome="True">
                     <Button WindowChrome.IsHitTestVisibleInChrome="True" Style="{StaticResource TitleButton}" Click="TitleMin_Click" Content="&#x2014;" FontSize="13"/>
@@ -37,7 +37,7 @@
                 </Grid.ColumnDefinitions>
 
                 <!-- Боковая панель -->
-                <Border Grid.Column="0" Background="#0F1017" BorderBrush="{StaticResource BorderBrush2}" BorderThickness="0,0,1,0">
+                <Border Grid.Column="0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush2}" BorderThickness="0,0,1,0">
                     <Grid Margin="14,18,14,14">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
@@ -45,7 +45,7 @@
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
                         <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="6,0,0,24">
-                            <Border Width="36" Height="36" CornerRadius="10" Background="{StaticResource AccentGradient}">
+                            <Border Width="36" Height="36" CornerRadius="10" Background="{DynamicResource AccentGradient}">
                                 <TextBlock Text="E" FontSize="20" FontWeight="Bold" Foreground="White"
                                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
@@ -59,6 +59,7 @@
                             <RadioButton x:Name="NavRewards" Style="{StaticResource NavButton}" GroupName="nav" Tag="Rewards" Checked="Nav_Checked" Content="Награды"/>
                             <RadioButton x:Name="NavDonations" Style="{StaticResource NavButton}" GroupName="nav" Tag="Donations" Checked="Nav_Checked" Content="Донаты"/>
                             <RadioButton x:Name="NavSettings" Style="{StaticResource NavButton}" GroupName="nav" Tag="Settings" Checked="Nav_Checked" Content="Настройки"/>
+                            <Button Content="Расширения  •  ETS2" Click="Advanced_Click" Margin="4,12,4,8" HorizontalAlignment="Stretch"/>
                             <RadioButton x:Name="NavLog" Style="{StaticResource NavButton}" GroupName="nav" Tag="Log" Checked="Nav_Checked" Content="Журнал"/>
                         </StackPanel>
                         <TextBlock Grid.Row="2" x:Name="VersionText" Style="{StaticResource Muted}" Margin="8,0,0,0" FontSize="11"/>
@@ -80,7 +81,8 @@
 
                         <StackPanel Grid.Row="0" Margin="0,0,0,18">
                             <TextBlock Text="Главная" Style="{StaticResource H1}"/>
-                            <TextBlock Text="Зрители покупают награды — в игре происходят действия" Style="{StaticResource Muted}" Margin="0,4,0,0"/>
+                            <TextBlock x:Name="TelemetryText" Style="{StaticResource Muted}" Margin="0,4,0,0"/>
+                            <TextBlock x:Name="ModeText" Style="{StaticResource Muted}" Margin="0,2,0,0"/>
                         </StackPanel>
 
                         <!-- Статусы -->
@@ -183,8 +185,8 @@
                                         <StackPanel x:Name="CurPanel" VerticalAlignment="Center" Visibility="Collapsed">
                                             <TextBlock x:Name="CurTitle" FontSize="22" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                                             <TextBlock x:Name="CurUser" Style="{StaticResource Muted}" Margin="0,4,0,16" FontSize="13"/>
-                                            <Border Height="10" CornerRadius="5" Background="{StaticResource Surface3Brush}" ClipToBounds="True">
-                                                <Border x:Name="ProgressFill" CornerRadius="5" Background="{StaticResource AccentGradient}"
+                                            <Border Height="10" CornerRadius="5" Background="{DynamicResource Surface3Brush}" ClipToBounds="True">
+                                                <Border x:Name="ProgressFill" CornerRadius="5" Background="{DynamicResource AccentGradient}"
                                                         RenderTransformOrigin="0,0.5">
                                                     <Border.RenderTransform><ScaleTransform x:Name="ProgressScale" ScaleX="0"/></Border.RenderTransform>
                                                 </Border>
@@ -200,6 +202,7 @@
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="Auto"/>
                                         <RowDefinition Height="*"/>
+                                        <RowDefinition Height="Auto"/>
                                     </Grid.RowDefinitions>
                                     <TextBlock x:Name="QueueTitle" Text="Очередь" Style="{StaticResource H2}"/>
                                     <TextBlock x:Name="QueueEmpty" Grid.Row="1" Text="Очередь пуста" Style="{StaticResource Muted}"
@@ -221,6 +224,10 @@
                                             </DataTemplate>
                                         </ListBox.ItemTemplate>
                                     </ListBox>
+                                    <WrapPanel Grid.Row="2" Margin="0,8,0,0">
+                                        <Button x:Name="PauseBtn" Content="Ⅱ Пауза" Click="Pause_Click" Margin="0,0,6,0"/>
+                                        <Button Content="Удалить выбранное" Click="RemoveQueued_Click"/>
+                                    </WrapPanel>
                                 </Grid>
                             </Border>
                         </Grid>
@@ -253,10 +260,17 @@
                             <Border Grid.Column="0" Style="{StaticResource Card}" Padding="12">
                                 <Grid>
                                     <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
                                         <RowDefinition Height="*"/>
                                         <RowDefinition Height="Auto"/>
                                     </Grid.RowDefinitions>
-                                    <ListBox x:Name="RewardList" SelectionChanged="RewardList_SelectionChanged">
+                                    <StackPanel Margin="0,0,0,8">
+                                        <TextBlock Text="Поиск по названию" Style="{StaticResource Muted}"/>
+                                        <TextBox x:Name="RewardSearch" TextChanged="RewardFilter_Changed"/>
+                                        <TextBlock Text="Фильтр по категории" Style="{StaticResource Muted}" Margin="0,5,0,0"/>
+                                        <TextBox x:Name="RewardCategory" TextChanged="RewardFilter_Changed"/>
+                                    </StackPanel>
+                                    <ListBox Grid.Row="1" x:Name="RewardList" SelectionChanged="RewardList_SelectionChanged">
                                         <ListBox.ItemTemplate>
                                             <DataTemplate>
                                                 <Grid>
@@ -270,17 +284,17 @@
                                                             <Run Text="{Binding Cost, Mode=OneWay}"/><Run Text=" баллов"/>
                                                         </TextBlock>
                                                     </StackPanel>
-                                                    <Ellipse x:Name="Dot" Grid.Column="1" Width="9" Height="9" Fill="{StaticResource GreenBrush}"/>
+                                                    <Ellipse x:Name="Dot" Grid.Column="1" Width="9" Height="9" Fill="{DynamicResource GreenBrush}"/>
                                                 </Grid>
                                                 <DataTemplate.Triggers>
                                                     <DataTrigger Binding="{Binding Enabled}" Value="False">
-                                                        <Setter TargetName="Dot" Property="Fill" Value="{StaticResource MutedBrush}"/>
+                                                        <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource MutedBrush}"/>
                                                     </DataTrigger>
                                                 </DataTemplate.Triggers>
                                             </DataTemplate>
                                         </ListBox.ItemTemplate>
                                     </ListBox>
-                                    <Button Grid.Row="1" Content="＋  Добавить награду" Margin="0,10,0,0" Click="AddReward_Click"/>
+                                    <Button Grid.Row="2" Content="＋  Добавить награду" Margin="0,10,0,0" Click="AddReward_Click"/>
                                 </Grid>
                             </Border>
 
@@ -314,6 +328,8 @@
                                                     <TextBox Text="{Binding Color, UpdateSourceTrigger=PropertyChanged}"/>
                                                 </StackPanel>
                                             </Grid>
+                                            <TextBlock Text="Категория" Style="{StaticResource FieldLabel}"/>
+                                            <TextBox Text="{Binding Category, UpdateSourceTrigger=PropertyChanged}"/>
                                             <TextBlock Text="Описание для зрителей" Style="{StaticResource FieldLabel}"/>
                                             <TextBox Text="{Binding Prompt, UpdateSourceTrigger=PropertyChanged}"/>
                                             <CheckBox Content="Награда включена" IsChecked="{Binding Enabled}" Margin="0,14,0,0"/>
@@ -322,13 +338,14 @@
                                             <TextBox Text="{Binding PriceStep, UpdateSourceTrigger=PropertyChanged}" Width="140" HorizontalAlignment="Left"/>
 
                                             <TextBlock Text="Действие в игре" Style="{StaticResource FieldLabel}" Margin="0,12,0,4"/>
+                                            <Button Content="Конструктор блоков…" Click="Builder_Click" HorizontalAlignment="Left" Margin="0,0,0,6"/>
                                             <TextBox x:Name="RewardSteps" Text="{Binding Steps, UpdateSourceTrigger=PropertyChanged}"
                                                      AcceptsReturn="True" AcceptsTab="False" TextWrapping="NoWrap" MinHeight="130"
                                                      FontFamily="Consolas" FontSize="13" VerticalScrollBarVisibility="Auto"
                                                      TextChanged="RewardSteps_TextChanged"/>
                                             <TextBlock x:Name="RewardStepsInfo" Margin="0,8,0,0" FontSize="12"/>
 
-                                            <Border Background="{StaticResource Surface2Brush}" CornerRadius="9" Padding="14,10" Margin="0,14,0,0">
+                                            <Border Background="{DynamicResource Surface2Brush}" CornerRadius="9" Padding="14,10" Margin="0,14,0,0">
                                                 <TextBlock Style="{StaticResource Muted}" LineHeight="19" FontFamily="Consolas" TextWrapping="NoWrap"
                                                            Text="hold steer_left 1.5   — зажать клавишу на 1.5 сек&#10;press horn 3 0.25     — нажать 3 раза, пауза 0.25 сек&#10;wait 0.5              — пауза&#10;scroll up 10          — колёсико мыши вверх (down — вниз)&#10;repeat 4 ... end      — повторить блок 4 раза&#10;# после решётки — комментарий"/>
                                             </Border>
@@ -384,11 +401,11 @@
                                                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                                                         <TextBlock Text="{Binding Keywords}" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
                                                     </StackPanel>
-                                                    <Ellipse x:Name="Dot" Grid.Column="1" Width="9" Height="9" Fill="{StaticResource GreenBrush}"/>
+                                                    <Ellipse x:Name="Dot" Grid.Column="1" Width="9" Height="9" Fill="{DynamicResource GreenBrush}"/>
                                                 </Grid>
                                                 <DataTemplate.Triggers>
                                                     <DataTrigger Binding="{Binding Enabled}" Value="False">
-                                                        <Setter TargetName="Dot" Property="Fill" Value="{StaticResource MutedBrush}"/>
+                                                        <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource MutedBrush}"/>
                                                     </DataTrigger>
                                                 </DataTemplate.Triggers>
                                             </DataTemplate>
@@ -785,10 +802,12 @@
                                                             <ColumnDefinition Width="200"/>
                                                             <ColumnDefinition Width="170"/>
                                                             <ColumnDefinition Width="110"/>
+                                                            <ColumnDefinition Width="110"/>
                                                         </Grid.ColumnDefinitions>
                                                         <TextBlock Text="{Binding Label}" VerticalAlignment="Center"/>
                                                         <TextBlock Grid.Column="1" Text="{Binding Name}" Style="{StaticResource Muted}" VerticalAlignment="Center" FontFamily="Consolas"/>
-                                                        <TextBox Grid.Column="2" Text="{Binding Key, UpdateSourceTrigger=LostFocus}" Padding="8,6"/>
+                                                        <TextBox Grid.Column="2" Text="{Binding Key, UpdateSourceTrigger=LostFocus}" Padding="8,6" PreviewKeyDown="KeyCapture" LostKeyboardFocus="KeyCapture_Lost" ToolTip="Введи имя клавиши или выбери назначение"/>
+                                                        <Button Grid.Column="3" Margin="6,0,0,0" Padding="6,4" Content="Назначить" Click="CaptureKey_Click"/>
                                                     </Grid>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
@@ -840,6 +859,18 @@
                             </StackPanel>
                         </Grid>
                         <Border Grid.Row="1" Style="{StaticResource Card}" Padding="10">
+                            <DockPanel>
+                            <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                                <TextBox x:Name="LogSearch" Width="210" TextChanged="LogFilter_Changed" ToolTip="Поиск по сообщениям" Margin="0,0,8,0"/>
+                                <ComboBox x:Name="LogLevelBox" SelectedIndex="0" SelectionChanged="LogFilter_Changed" Width="150">
+                                    <ComboBoxItem Content="Все уровни"/>
+                                    <ComboBoxItem Content="Ошибки" Tag="Error"/>
+                                    <ComboBoxItem Content="Предупреждения" Tag="Warn"/>
+                                    <ComboBoxItem Content="Информация" Tag="Info"/>
+                                    <ComboBoxItem Content="Действия" Tag="Action"/>
+                                    <ComboBoxItem Content="Успех" Tag="Ok"/>
+                                </ComboBox>
+                            </WrapPanel>
                             <ListBox x:Name="LogList">
                                 <ListBox.ItemContainerStyle>
                                     <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
@@ -862,27 +893,27 @@
                                         </Grid>
                                         <DataTemplate.Triggers>
                                             <DataTrigger Binding="{Binding Level}" Value="Ok">
-                                                <Setter TargetName="Msg" Property="Foreground" Value="{StaticResource GreenBrush}"/>
+                                                <Setter TargetName="Msg" Property="Foreground" Value="{DynamicResource GreenBrush}"/>
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding Level}" Value="Warn">
-                                                <Setter TargetName="Msg" Property="Foreground" Value="{StaticResource YellowBrush}"/>
+                                                <Setter TargetName="Msg" Property="Foreground" Value="{DynamicResource YellowBrush}"/>
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding Level}" Value="Error">
-                                                <Setter TargetName="Msg" Property="Foreground" Value="{StaticResource RedBrush}"/>
+                                                <Setter TargetName="Msg" Property="Foreground" Value="{DynamicResource RedBrush}"/>
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding Level}" Value="Action">
-                                                <Setter TargetName="Msg" Property="Foreground" Value="{StaticResource CyanBrush}"/>
+                                                <Setter TargetName="Msg" Property="Foreground" Value="{DynamicResource CyanBrush}"/>
                                             </DataTrigger>
                                         </DataTemplate.Triggers>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
-                            </ListBox>
+                            </ListBox></DockPanel>
                         </Border>
                     </Grid>
 
                     <!-- Всплывающее уведомление -->
                     <Border x:Name="Toast" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,26"
-                            Background="#262A3A" BorderBrush="#7C5CFF" BorderThickness="1" CornerRadius="10"
+                            Background="{DynamicResource Surface3Brush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1" CornerRadius="10"
                             Padding="18,11" Opacity="0" IsHitTestVisible="False" MaxWidth="620">
                         <Border.Effect>
                             <DropShadowEffect BlurRadius="20" ShadowDepth="4" Opacity="0.5" Color="#000000"/>
@@ -893,7 +924,7 @@
             </Grid>
 
             <!-- ===== Статус-бар ===== -->
-            <Border Grid.Row="2" Background="#0A0B10" BorderBrush="{StaticResource BorderBrush2}" BorderThickness="0,1,0,0">
+            <Border Grid.Row="2" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush2}" BorderThickness="0,1,0,0">
                 <Grid Margin="16,0">
                     <TextBlock x:Name="StatusText" Style="{StaticResource Muted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontSize="11.5"/>
                     <TextBlock x:Name="StatusRight" Style="{StaticResource Muted}" VerticalAlignment="Center" HorizontalAlignment="Right" FontSize="11.5"/>

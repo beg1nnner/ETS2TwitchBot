@@ -188,7 +188,7 @@ public sealed class SessionReport
                 .Take(n).Select(kv => (kv.Key, kv.Value)).ToList();
     }
 
-    public string BuildHtml(DateTime endUtc, string currency, List<(string Name, int Count)> topUsers)
+    public string BuildHtml(DateTime endUtc, string currency, List<(string Name, int Count)> topUsers, RideSummary? ride = null)
     {
         string E(string x) => WebUtility.HtmlEncode(x ?? "");
         var local = StartedUtc.ToLocalTime();
@@ -229,17 +229,27 @@ public sealed class SessionReport
 
             sb.Append("<h2>Откуда действия</h2><table>");
             foreach (var kv in _bySource.OrderByDescending(x => x.Value)) sb.Append("<tr><td>").Append(E(kv.Key)).Append("</td><td>").Append(kv.Value).Append("</td></tr>");
-            sb.Append("</table></body></html>");
+            sb.Append("</table>");
+            if (ride != null)
+            {
+                sb.Append("<h2>Игровая статистика ETS2</h2><div class=\"cards\">");
+                Card("пройдено",ride.Distance.ToString("0.0")+" км");
+                Card("макс. скорость",ride.MaxSpeed.ToString("0")+" км/ч");
+                Card("прибытия",ride.Arrivals.ToString());
+                Card("выполнено заданий",ride.TasksCompleted.ToString());
+                sb.Append("</div><h2>Достижения</h2><p>").Append(E(ride.Achievements)).Append("</p>");
+            }
+            sb.Append("</body></html>");
         }
         return sb.ToString();
     }
 
     /// <summary>Сохраняет отчёт в папку reports рядом с программой, возвращает путь к файлу.</summary>
-    public string Save(string currency)
+    public string Save(string currency,RideSummary? ride=null)
     {
         Directory.CreateDirectory(Paths.ReportsDir);
         var path = Path.Combine(Paths.ReportsDir, "stream_" + DateTime.Now.ToString("yyyy-MM-dd_HH-mm") + ".html");
-        File.WriteAllText(path, BuildHtml(DateTime.UtcNow, currency, StatsStore.Instance.Top(true, 10)), new UTF8Encoding(true));
+        File.WriteAllText(path, BuildHtml(DateTime.UtcNow, currency, StatsStore.Instance.Top(true, 10),ride), new UTF8Encoding(true));
         return path;
     }
 }

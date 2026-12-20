@@ -18,6 +18,7 @@ namespace EtsBot;
 public sealed class OverlayServer : IDisposable
 {
     private readonly AppSettings _s;
+    public BotService? Bot { get; set; }
     private HttpListener? _listener;
 
     public int Port { get; private set; }
@@ -29,6 +30,7 @@ public sealed class OverlayServer : IDisposable
     public string TopUrl => Base + "/top";
     public string VoteUrl => Base + "/vote";
     public string GoalUrl => Base + "/goal";
+    public string TelemetryUrl => Base + "/telemetry";
 
     public OverlayServer(AppSettings s) { _s = s; }
 
@@ -117,12 +119,23 @@ public sealed class OverlayServer : IDisposable
                         goal = _s.General.PiggyGoal,
                     }, JsonOpt);
                     type = "application/json; charset=utf-8"; break;
+                case "/telemetry":
+                    body = TelemetryHtml; type = "text/html; charset=utf-8"; break;
+                case "/telemetry-data":
+                    var t=Bot?.Telemetry.Current ?? TruckSnapshot.Offline;
+                    body=JsonSerializer.Serialize(new { live=t.Live, paused=t.Paused, speed=t.SpeedText, fuel=t.Fuel,
+                        damage=t.Format(t.Damage,"%"), engine=t.EngineOn==true?"Включён":t.EngineOn==false?"Выключен":"—",
+                        route=t.Route, cargo=t.Cargo, task=Bot?.Ride.TaskText, achievements=Bot?.Ride.Achievements,
+                        notice=Bot?.Ride.LastNotice, noticeAt=Bot?.Ride.NoticeAt, poll=Bot?.RouteVoting.Snapshot(),
+                        style=OverlayAppearance.Values(_s.Advanced) },JsonOpt);
+                    type="application/json; charset=utf-8"; break;
                 case "/top-data":
                     body = BuildTopJson(ctx.Request.QueryString["mode"], ctx.Request.QueryString["n"]);
                     type = "application/json; charset=utf-8"; break;
                 default:
                     body = "not found"; type = "text/plain; charset=utf-8"; status = 404; break;
             }
+            if (type.StartsWith("text/html", StringComparison.Ordinal) && (path=="/telemetry" || _s.Advanced.CustomizeExistingOverlays)) body=body.Replace("</head>",OverlayAppearance.Css(_s.Advanced)+"</head>");
             var bytes = Encoding.UTF8.GetBytes(body);
             ctx.Response.StatusCode = status;
             ctx.Response.ContentType = type;
@@ -222,6 +235,43 @@ public sealed class OverlayServer : IDisposable
     }
 
     // ---------------------------------------------------------------- страницы
+
+    private const string TelemetryHtml = """
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>ETS2 — рейс</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;background:transparent;color:var(--text,#fff);font-family:'Segoe UI',sans-serif}
+#box{margin:12px;padding:18px;border:1px solid var(--a1,#7c5cff);border-radius:18px;background:var(--bg,#151721)}
+header{display:flex;justify-content:space-between;font-size:1em;font-weight:700}
+.status{color:var(--a1);font-size:.75em} .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.tile{padding:10px 12px;border-radius:10px;background:rgba(127,127,127,.13)}
+small{display:block;opacity:.8;font-size:.7em} strong{font-size:1.55em}
+.line{padding-top:8px;overflow-wrap:anywhere} #notice{color:var(--a1);font-weight:bold} #poll div{margin-top:5px}
+</style></head><body><main id="box">
+<header><span>ETS2 • Рейс</span><span id="status" class="status">Нет связи</span></header>
+<div class="grid"><div class="tile"><small>Скорость</small><strong id="speed">—</strong></div><div class="tile"><small>Топливо</small><strong id="fuel">—</strong></div>
+<div class="tile"><small>Макс. износ</small><strong id="damage">—</strong></div><div class="tile"><small>Двигатель</small><strong id="engine">—</strong></div></div>
+<div class="line" id="route">—</div><div class="line" id="cargo"></div><div class="line" id="task"></div><div class="line" id="achievements"></div>
+<div class="line" id="notice"></div><div class="line" id="poll"></div>
+</main><script>
+const el=id=>document.getElementById(id); const put=(id,t)=>el(id).textContent=t||'';
+let busy=false;
+async function refresh(){if(busy)return;busy=true;try{
+ const r=await fetch('/telemetry-data',{cache:'no-store'});if(!r.ok)throw Error();const d=await r.json();
+ put('status',d.live?(d.paused?'Пауза':'Подключено'):'Нет данных');
+ for(const k of ['speed','fuel','damage','engine','route'])put(k,d.live?d[k]:'—');
+ put('cargo',d.live&&d.cargo?'Груз: '+d.cargo:'');put('task',d.task);put('achievements',d.achievements==='Пока нет'?'':d.achievements);
+ put('notice',Date.now()-Date.parse(d.noticeAt)<12000?d.notice:'');
+ const p=d.poll; const list=el('poll');list.replaceChildren();
+ if(p&&p.active){let h=document.createElement('b');h.textContent='Выбор города · '+p.remaining+' сек';list.append(h);
+ p.cities.forEach((v,i)=>{let l=document.createElement('div');l.textContent=(i+1)+'. '+v+' — '+p.votes[i];list.append(l);});}
+ else if(p&&p.result)list.textContent=p.result;
+ const s=d.style, root=document.documentElement;
+ root.style.setProperty('--a1',s.accent);root.style.setProperty('--text',s.text);root.style.setProperty('--bg',s.backgroundRgba);
+ document.body.style.setProperty('font-family',s.font,'important');document.body.style.setProperty('color',s.text,'important');
+ el('box').style.setProperty('background',s.backgroundRgba,'important');el('box').style.setProperty('max-width',s.width+'px','important');el('box').style.setProperty('font-size',s.size+'px','important');
+ }catch(e){put('status','Нет связи');for(const k of ['speed','fuel','damage','engine','route'])put(k,'—');for(const k of ['cargo','task','achievements','notice','poll'])put(k,'');}finally{busy=false;}}
+refresh();setInterval(refresh,1000);</script></body></html>
+""";
 
     private const string AlertsHtml = """
 <!doctype html>

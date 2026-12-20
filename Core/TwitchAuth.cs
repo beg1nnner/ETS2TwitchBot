@@ -53,7 +53,7 @@ public sealed class TwitchAuth
         {
             _tok = null;
             if (File.Exists(Paths.TwitchTokens))
-                _tok = JsonSerializer.Deserialize<TwitchTokens>(File.ReadAllText(Paths.TwitchTokens));
+                _tok = JsonSerializer.Deserialize<TwitchTokens>(SecretStorage.ReadTokenFile(Paths.TwitchTokens));
             // токены от другого приложения Twitch не подходят
             if (_tok != null && !string.Equals(_tok.ClientId, ClientId, StringComparison.Ordinal)) _tok = null;
         }
@@ -198,6 +198,6 @@ public sealed class TwitchAuth
                 ? string.Join(" ", System.Linq.Enumerable.Select(sc.EnumerateArray(), x => x.GetString() ?? ""))
                 : "",
         };
-        File.WriteAllText(Paths.TwitchTokens, JsonSerializer.Serialize(_tok));
+        SecretStorage.WriteTokenFile(Paths.TwitchTokens, JsonSerializer.Serialize(_tok));
     }
 }

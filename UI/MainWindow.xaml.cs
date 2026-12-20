@@ -62,7 +62,7 @@ public partial class MainWindow : Window
         LogList.ItemsSource = _entries;
         TwSecret.Password = _s.Twitch.ClientSecret;
         DaSecret.Password = _s.Donations.ClientSecret;
-        VersionText.Text = "v1.0  ·  .NET " + Environment.Version.Major;
+        VersionText.Text = "v"+Installer.Version+"  ·  .NET " + Environment.Version.Major;
 
         var icon = AppIcon.CreateImageSource();
         Icon = icon;
@@ -76,6 +76,7 @@ public partial class MainWindow : Window
         _s.General.PropertyChanged += (_, e) => UI(() =>
         {
             UpdateStatusRight();
+            if (e.PropertyName == nameof(GeneralSettings.DryRun)) _bot.Runner.UpdateDryRun(_s.General.DryRun);
             if (e.PropertyName == nameof(GeneralSettings.PanicHotkey)) ApplyPanicHotkey(true);
             if (e.PropertyName is nameof(GeneralSettings.OverlayEnabled) or nameof(GeneralSettings.OverlayPort))
             {
@@ -99,6 +100,7 @@ public partial class MainWindow : Window
         StateChanged += MainWindow_StateChanged;
         Loaded += MainWindow_Loaded;
         _ready = true;
+        InitializeAdvanced();
     }
 
     private void UI(Action a) => Dispatcher.BeginInvoke(a);
@@ -121,6 +123,7 @@ public partial class MainWindow : Window
 
         _overlay.Restart();
         UpdateOverlayInfo();
+        try { Advanced_Loaded(); } catch(Exception ex){Log.Warn("Горячие клавиши",ex.Message);}
 
         try
         {
@@ -217,7 +220,7 @@ public partial class MainWindow : Window
 
         if (page == PageDonations) RefreshRewardChoices();
         if (page == PageSettings) UpdateAdminInfo();
-        if (page == PageLog && _entries.Count > 0) LogList.ScrollIntoView(_entries[^1]);
+        if (page == PageLog && LogList.Items.Count > 0) LogList.ScrollIntoView(LogList.Items[LogList.Items.Count-1]);
     }
 
     private static void Animate(FrameworkElement page)
@@ -394,7 +397,7 @@ public partial class MainWindow : Window
             }
         }
 
-        if (_tick % 20 == 0) RefreshGame();
+        if (_tick % 20 == 0) { RefreshGame(); RefreshAdvancedStatus(); }
 
         // раз в 30 секунд подстраховочное сохранение при работе в редакторах
         if (_tick % 600 == 0 && _currentPage != PageHome && _currentPage != PageLog) _s.Save();
@@ -450,7 +453,7 @@ public partial class MainWindow : Window
             _entries.Add(e);
             while (_entries.Count > 600) _entries.RemoveAt(0);
             StatusText.Text = $"{e.TimeText}   {e.Source}: {e.Message}";
-            if (_currentPage == PageLog) LogList.ScrollIntoView(e);
+            if (_currentPage == PageLog && LogList.Items.Contains(e)) LogList.ScrollIntoView(e);
         });
     }
 
@@ -578,6 +581,7 @@ public partial class MainWindow : Window
 
     private void AddReward_Click(object sender, RoutedEventArgs e)
     {
+        RewardSearch.Clear(); RewardCategory.Clear();
         var r = new RewardDef { Title = "Новая награда " + (_s.Rewards.Count + 1) };
         _s.Rewards.Add(r);
         RewardList.SelectedItem = r;
@@ -587,6 +591,7 @@ public partial class MainWindow : Window
     private void DuplicateReward_Click(object sender, RoutedEventArgs e)
     {
         if (RewardList.SelectedItem is not RewardDef r) return;
+        RewardSearch.Clear(); RewardCategory.Clear();
         var c = r.Clone();
         _s.Rewards.Add(c);
         RewardList.SelectedItem = c;
@@ -928,8 +933,8 @@ public partial class MainWindow : Window
         try
         {
             _s.Save();
-            File.Copy(Paths.SettingsFile, dlg.FileName, true);
-            ShowToast("Настройки сохранены. Внутри лежат ключи Twitch и DonationAlerts — никому не отправляй файл");
+            SecretStorage.AtomicWrite(dlg.FileName,_s.ExportPublic());
+            ShowToast("Настройки сохранены без идентификаторов и секретных ключей");
         }
         catch (Exception ex) { ShowToast("Не удалось сохранить: " + ex.Message, true); }
     }
@@ -942,32 +947,29 @@ public partial class MainWindow : Window
             Title = "Загрузить настройки",
         };
         if (dlg.ShowDialog(this) != true) return;
+        await ImportProfileAsync(dlg.FileName);
+    }
+
+    private async Task ImportProfileAsync(string path)
+    {
         try
         {
-            var text = File.ReadAllText(dlg.FileName);
-            if (AppSettings.Parse(text, out var err) == null)
-            {
-                ShowToast("Этот файл не подходит: " + err, true);
-                return;
-            }
+            var text=File.ReadAllText(path);
+            var imported=AppSettings.Parse(text,out var error);
+            if(imported==null){ShowToast("Не подходит: "+error,true);return;}
+            var exe=Environment.ProcessPath ?? throw new InvalidOperationException("Не удалось определить путь к программе");
+            string newSettings=_s.MergePublicImport(imported);
+            if(_bot.IsRunning)await _bot.StopAsync();else await _bot.StopTestsAsync();
             _s.Save();
-            File.Copy(Paths.SettingsFile, Paths.SettingsFile + ".backup", true); // на случай, если передумаешь
-            File.WriteAllText(Paths.SettingsFile, text);
-            _importing = true;
-
-            var exe = Environment.ProcessPath;
-            if (exe == null) throw new InvalidOperationException("Не удалось определить путь к программе");
-            Process.Start(new ProcessStartInfo(exe, "--restarted") { UseShellExecute = true });
-            if (_bot.IsRunning) await _bot.StopAsync();
-            _reallyClose = true;
+            if(File.Exists(Paths.SettingsFile))File.Copy(Paths.SettingsFile,Paths.SettingsFile+".backup",true);
+            SecretStorage.AtomicWrite(Paths.SettingsFile,newSettings);
+            _importing=true;
+            _stopped=true;_reallyClose=true;
+            Process.Start(new ProcessStartInfo(exe,"--restarted"){UseShellExecute=true});
             await Dispatcher.Yield(DispatcherPriority.Background);
             Close();
         }
-        catch (Exception ex)
-        {
-            _importing = false;
-            ShowToast("Не удалось загрузить: " + ex.Message, true);
-        }
+        catch(Exception ex){_importing=false;_stopped=false;ShowToast("Не удалось загрузить: "+ex.Message,true);}
     }
 
     private void OpenOverlay_Click(object sender, RoutedEventArgs e)
@@ -1101,6 +1103,7 @@ public partial class MainWindow : Window
     {
         base.OnClosed(e);
         _timer.Stop();
+        CloseAdvanced();
         try { _panic?.Dispose(); } catch { /* ignore */ }
         try { _overlay.Dispose(); } catch { /* ignore */ }
         Log.Entry -= OnLogEntry;

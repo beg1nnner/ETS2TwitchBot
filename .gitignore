@@ -14,3 +14,7 @@ stats.json
 piggy.json
 reports/
 last_action.txt
+
+profiles/
+ets2bot.log.*
+dist/

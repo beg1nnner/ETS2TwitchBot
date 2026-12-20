@@ -46,6 +46,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           if (Test-Path out\ETS2TwitchBot.exe) { Copy-Item out\ETS2TwitchBot.exe dist\ETS2_Twitch_Bot_Setup.exe }
           Copy-Item README_RU.txt dist\README_RU.txt
+          Copy-Item CHANGELOG_1.6.0.md dist\CHANGELOG_1.6.0.md
           if (Test-Path out\selftest_log.txt) { Copy-Item out\selftest_log.txt dist\selftest_log.txt }
 
       - uses: actions/upload-artifact@v4
@@ -64,4 +65,5 @@ jobs:
           files: |
             dist/ETS2_Twitch_Bot_Setup.exe
             dist/README_RU.txt
+            dist/CHANGELOG_1.6.0.md
           generate_release_notes: true

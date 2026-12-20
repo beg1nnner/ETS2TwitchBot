@@ -187,6 +187,8 @@ public sealed class RewardDef : Observable
     /// <summary>На сколько баллов награда дорожает после каждой покупки (0 — цена не меняется).</summary>
     public int PriceStep { get => _priceStep; set => Set(ref _priceStep, value < 0 ? 0 : value); }
 
+    private string _category = "Общие";
+    public string Category { get => _category; set => Set(ref _category, value??"Общие"); }
     public string Title { get => _title; set => Set(ref _title, value ?? ""); }
     public int Cost { get => _cost; set => Set(ref _cost, value < 1 ? 1 : value); }
     public string Prompt { get => _prompt; set => Set(ref _prompt, value ?? ""); }
@@ -198,7 +200,7 @@ public sealed class RewardDef : Observable
 
     public RewardDef Clone() => new()
     {
-        Title = Title + " (копия)", Cost = Cost, Prompt = Prompt, Color = Color,
+        Title = Title + " (копия)", Category = Category, Cost = Cost, Prompt = Prompt, Color = Color,
         Cooldown = Cooldown, Enabled = Enabled, Steps = Steps, InRoulette = InRoulette, PriceStep = PriceStep
     };
 }
@@ -251,6 +253,7 @@ public sealed class AppSettings : Observable
     public TwitchSettings Twitch { get; set; } = new();
     public DonationSettings Donations { get; set; } = new();
     public GeneralSettings General { get; set; } = new();
+    public AdvancedSettings Advanced { get; set; } = new();
     public ObservableCollection<KeyBinding> Keys { get; set; } = new();
     public ObservableCollection<RewardDef> Rewards { get; set; } = new();
 
@@ -267,7 +270,7 @@ public sealed class AppSettings : Observable
         try
         {
             if (File.Exists(Paths.SettingsFile))
-                s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(Paths.SettingsFile), Json);
+                s = JsonSerializer.Deserialize<AppSettings>(SecretStorage.SettingsJson(File.ReadAllText(Paths.SettingsFile), false), Json);
         }
         catch (Exception ex)
         {
@@ -286,7 +289,9 @@ public sealed class AppSettings : Observable
         foreach (var k in Defaults.Keys())
             if (!s.Keys.Any(x => string.Equals(x.Name, k.Name, StringComparison.OrdinalIgnoreCase)))
                 s.Keys.Add(k);
-        if (Defaults.Migrate(s)) s.Save();
+        Defaults.Migrate(s);
+        s.Advanced ??= new();
+        s.Save();
         return s;
     }
 
@@ -296,20 +301,28 @@ public sealed class AppSettings : Observable
         try
         {
             var s = JsonSerializer.Deserialize<AppSettings>(text, Json);
-            if (s == null || s.Rewards.Count == 0) { error = "в файле нет наград — это не файл настроек программы"; return null; }
+            if (s == null || s.Rewards == null || s.Rewards.Count == 0 || s.Twitch == null || s.Donations == null || s.General == null || s.Keys == null || s.Donations.Rules == null) { error = "в файле нет наград — это не файл настроек программы"; return null; }
+            s.Advanced ??= new();
             error = "";
             return s;
         }
         catch (Exception ex) { error = ex.Message; return null; }
     }
 
+    public string ExportPublic() => SecretStorage.SettingsJson(JsonSerializer.Serialize(this, Json), false, true);
+
+    public string MergePublicImport(AppSettings imported)
+    {
+        imported.Twitch.ClientId = Twitch.ClientId; imported.Twitch.ClientSecret = Twitch.ClientSecret; imported.Twitch.RedirectUri = Twitch.RedirectUri;
+        imported.Donations.ClientId = Donations.ClientId; imported.Donations.ClientSecret = Donations.ClientSecret; imported.Donations.RedirectUri = Donations.RedirectUri;
+        return SecretStorage.SettingsJson(JsonSerializer.Serialize(imported, Json), true);
+    }
+
     public void Save()
     {
         try
         {
-            var tmp = Paths.SettingsFile + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(this, Json));
-            File.Move(tmp, Paths.SettingsFile, true);
+            SecretStorage.AtomicWrite(Paths.SettingsFile, SecretStorage.SettingsJson(JsonSerializer.Serialize(this, Json), true));
         }
         catch (Exception ex)
         {
@@ -332,7 +345,7 @@ public sealed class AppSettings : Observable
 /// <summary>Настройки по умолчанию: те же награды, клавиши и правила, что были в Python-версии.</summary>
 public static class Defaults
 {
-    public const int CurrentVersion = 5;
+    public const int CurrentVersion = 6;
     private const string StallPrompt = "Двигатель глохнет и включается ручной тормоз. Стример должен снять ручник и завести двигатель!";
     private const string StallSteps = "press engine\nwait 0.4\npress handbrake";
     // В ETS2 камера приближается по нажатию колёсика мыши (клавиша «zoom» = mouse_middle), а не по прокрутке.
@@ -423,6 +436,11 @@ public static class Defaults
             var loupe = s.FindReward("Лупа");
             if (loupe != null && loupe.Steps.Replace("\r\n", "\n").Trim() == OldLoupeSteps) loupe.Steps = LoupeSteps;
         }
+        if (s.SettingsVersion < 6)
+        {
+            foreach (var r in s.Rewards)
+                if (r.Category == "Общие") r.Category = GuessCategory(r.Title);
+        }
         s.SettingsVersion = CurrentVersion;
         return true;
     }
@@ -473,7 +491,17 @@ public static class Defaults
     };
 
     private static RewardDef R(string title, int cost, string prompt, string color, int cooldown, string steps)
-        => new() { Title = title, Cost = cost, Prompt = prompt, Color = color, Cooldown = cooldown, Steps = steps };
+        => new() { Title = title, Cost = cost, Prompt = prompt, Color = color, Cooldown = cooldown, Steps = steps, Category = GuessCategory(title) };
+
+    private static string GuessCategory(string title)
+    {
+        title=(title??"").ToLowerInvariant();
+        if(title.Contains("гудок")||title.Contains("сигнал")) return "Звуки";
+        if(title.Contains("камер")||title.Contains("лупа")) return "Камера";
+        if(title.Contains("свет")||title.Contains("аварий")||title.Contains("поворотник")||title.Contains("дворник")) return "Приборы";
+        if(title.Contains("рул")||title.Contains("тормоз")||title.Contains("газ")||title.Contains("ручник")||title.Contains("змейка")||title.Contains("двигател")||title.Contains("дёрган")) return "Управление";
+        return "Общие";
+    }
 
     public static AppSettings Create()
     {

@@ -43,6 +43,51 @@ public sealed class ActionRunner
     private readonly List<QueuedAction> _pending = new();
     private readonly SemaphoreSlim _signal = new(0);
     private CancellationTokenSource? _currentCts;
+    private bool _paused;
+    public bool IsPaused { get { lock(_lock) return _paused; } }
+    public Func<string?>? GameRestriction { get; set; }
+    public void SetPaused(bool paused)
+    {
+        lock (_lock)
+        {
+            _paused = paused;
+            if (paused) _currentCts?.Cancel();
+        }
+        if (paused) _keys.ReleaseAll();
+        QueueChanged?.Invoke();
+    }
+    public void UpdateDryRun(bool dryRun)
+    {
+        lock (_lock)
+        {
+            if (_keys.DryRun == dryRun) return;
+            _currentCts?.Cancel();
+            _keys.ReleaseAll();
+            _keys.DryRun = dryRun;
+        }
+    }
+    private void GameInput(CancellationToken ct, Action send)
+    {
+        lock (_lock)
+        {
+            EnsureGame(ct);
+            if (_paused) throw new OperationCanceledException();
+            send();
+        }
+    }
+    public async Task<bool> RemoveAsync(Guid id)
+    {
+        QueuedAction? removed;
+        lock (_lock)
+        {
+            removed = _pending.Find(a => a.Id == id);
+            if (removed == null) return false;
+            _pending.Remove(removed);
+        }
+        QueueChanged?.Invoke();
+        if (removed.Source == ActionSource.Twitch) await ReportAsync(removed,"CANCELED");
+        return true;
+    }
 
     public QueuedAction? Current { get; private set; }
     public DateTime CurrentStartUtc { get; private set; }
@@ -87,18 +132,23 @@ public sealed class ActionRunner
         {
             while (!ct.IsCancellationRequested)
             {
+                while (IsPaused) await Task.Delay(100,ct);
                 await _signal.WaitAsync(ct);
                 QueuedAction? next = null;
+                bool paused;
                 lock (_lock)
                 {
-                    if (_pending.Count > 0) { next = _pending[0]; _pending.RemoveAt(0); }
+                    paused = _paused;
+                    if (!paused && _pending.Count > 0) { next = _pending[0]; _pending.RemoveAt(0); }
+                    else if (paused && _pending.Count > 0) _signal.Release();
                 }
+                if (paused) continue;
                 QueueChanged?.Invoke();
                 if (next != null)
                 {
                     await ExecuteAsync(next, ct);
                     // пауза между наградами: даём стримеру прийти в себя
-                    double gap = _s.General.GapSeconds;
+                    double gap = _s.Advanced.Mode switch { "Спокойный" => Math.Max(8,_s.General.GapSeconds), "Хаос" => Math.Min(1,_s.General.GapSeconds), _ => _s.General.GapSeconds };
                     if (gap > 0 && HasPending()) await Task.Delay(TimeSpan.FromSeconds(gap), ct);
                 }
             }
@@ -127,7 +177,7 @@ public sealed class ActionRunner
     {
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(appCt);
         var ct = cts.Token;
-        lock (_lock) { _currentCts = cts; Current = a; CurrentStartUtc = DateTime.UtcNow; CurrentDuration = 0; }
+        lock (_lock) { _currentCts = cts; Current = a; CurrentStartUtc = DateTime.UtcNow; CurrentDuration = 0; if (_paused) cts.Cancel(); }
         CurrentChanged?.Invoke();
 
         bool ok = false;
@@ -145,6 +195,7 @@ public sealed class ActionRunner
             }
             else
             {
+                EnsureGame(ct);
                 double dur = ActionScript.Estimate(a.Steps, _s.General.TapSeconds) * a.Times;
                 lock (_lock) { CurrentStartUtc = DateTime.UtcNow; CurrentDuration = dur; }
                 CurrentChanged?.Invoke();
@@ -175,7 +226,7 @@ public sealed class ActionRunner
     private async Task<bool> WaitForFocusAsync(QueuedAction a, CancellationToken ct)
     {
         var g = _s.General;
-        if (!g.RequireGameFocus || _keys.GameFocused(g.GameWindowTitle)) return true;
+        if (g.DryRun || !g.RequireGameFocus || _keys.GameFocused(g.GameWindowTitle)) return true;
         if (a.Source != ActionSource.Donation && a.Source != ActionSource.Event) return false;
 
         Log.Info("Игра", $"Жду окно игры до {_s.Donations.FocusWaitSeconds:0} сек...");
@@ -192,7 +243,7 @@ public sealed class ActionRunner
     {
         foreach (var st in steps)
         {
-            ct.ThrowIfCancellationRequested();
+            EnsureGame(ct);
             switch (st)
             {
                 case HoldStep h:
@@ -200,7 +251,7 @@ public sealed class ActionRunner
                     var keys = h.Keys.Select(_s.ResolveKey).ToArray();
                     try
                     {
-                        foreach (var k in keys) _keys.KeyDown(k);
+                        foreach (var k in keys) GameInput(ct,()=>_keys.KeyDown(k));
                         await Delay(h.Seconds, ct);
                     }
                     finally { foreach (var k in keys.Reverse()) _keys.KeyUp(k); }
@@ -213,7 +264,7 @@ public sealed class ActionRunner
                     {
                         try
                         {
-                            foreach (var k in keys) _keys.KeyDown(k);
+                            foreach (var k in keys) GameInput(ct,()=>_keys.KeyDown(k));
                             await Delay(_s.General.TapSeconds, ct);
                         }
                         finally { foreach (var k in keys.Reverse()) _keys.KeyUp(k); }
@@ -229,8 +280,7 @@ public sealed class ActionRunner
                     int dir = sc.Clicks > 0 ? 1 : -1;
                     for (int i = 0; i < Math.Abs(sc.Clicks); i++)
                     {
-                        ct.ThrowIfCancellationRequested();
-                        _keys.Wheel(dir);
+                        GameInput(ct,()=>_keys.Wheel(dir));
                         if (i < Math.Abs(sc.Clicks) - 1) await Delay(sc.Interval, ct);
                     }
                     break;
@@ -242,8 +292,24 @@ public sealed class ActionRunner
         }
     }
 
-    private static Task Delay(double sec, CancellationToken ct)
-        => sec <= 0 ? Task.CompletedTask : Task.Delay(TimeSpan.FromSeconds(sec), ct);
+    private void EnsureGame(CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (_s.General.DryRun) return;
+        if (_s.General.RequireGameFocus && !_keys.GameFocused(_s.General.GameWindowTitle))
+            throw new InvalidOperationException("Фокус ETS2 потерян — действие остановлено");
+        if (GameRestriction?.Invoke() is string reason) throw new InvalidOperationException(reason);
+    }
+    private async Task Delay(double sec, CancellationToken ct)
+    {
+        var clock=System.Diagnostics.Stopwatch.StartNew();
+        do {
+            EnsureGame(ct);
+            double remain=sec-clock.Elapsed.TotalSeconds;
+            if(remain<=0) break;
+            await Task.Delay(TimeSpan.FromSeconds(Math.Min(remain,.075)),ct);
+        } while(true);
+    }
 
     private void WriteObs(QueuedAction a)
     {

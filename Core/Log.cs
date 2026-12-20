@@ -21,9 +21,18 @@ public static class Log
         try
         {
             var fi = new FileInfo(Paths.LogFile);
-            if (fi.Exists && fi.Length > 2_000_000) fi.Delete();
+            if (fi.Exists && fi.Length > 2_000_000) Rotate();
         }
         catch { /* ignore */ }
+    }
+
+    private static void Rotate()
+    {
+        for (int i=3;i>=1;i--)
+        {
+            string from = i==1 ? Paths.LogFile : Paths.LogFile+"."+(i-1);
+            if(File.Exists(from)) File.Move(from, Paths.LogFile+"."+i, true);
+        }
     }
 
     public static void Write(LogLevel level, string source, string message)
@@ -32,8 +41,11 @@ public static class Log
         try
         {
             lock (Gate)
+            {
+                if (File.Exists(Paths.LogFile) && new FileInfo(Paths.LogFile).Length > 2_000_000) Rotate();
                 File.AppendAllText(Paths.LogFile,
                     $"{e.Time:yyyy-MM-dd HH:mm:ss} [{level}] {source}: {message}{Environment.NewLine}");
+            }
         }
         catch { /* ignore */ }
         try { Entry?.Invoke(e); } catch { /* ignore */ }

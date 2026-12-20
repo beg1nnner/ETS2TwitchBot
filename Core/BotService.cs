@@ -17,6 +17,11 @@ public sealed class BotService
     public AppSettings Settings { get; }
     public KeySender Keys { get; } = new();
     public ActionRunner Runner { get; }
+    public TelemetryService Telemetry { get; }
+    public RideProgress Ride { get; } = new();
+    public RoutePoll RouteVoting { get; } = new();
+    private DateTime _lastInfoCmd = DateTime.MinValue;
+    private DateTime _lastTaskCmd = DateTime.MinValue;
     public SessionReport Report { get; } = new();
 
     public ConnState TwitchState { get; private set; } = ConnState.Off;
@@ -36,9 +41,38 @@ public sealed class BotService
     {
         Settings = settings;
         Runner = new ActionRunner(settings, Keys);
+        Telemetry = new TelemetryService(settings.Advanced);
+        Runner.GameRestriction = () =>
+        {
+            var cfg=Settings.Advanced; var t=Telemetry.Current;
+            if(cfg.RequireTelemetry && !t.Live) return "Действие заблокировано: нет свежей телеметрии";
+            if(t.Live && cfg.GuardGamePause && t.Paused) return "Действие заблокировано: игра на паузе";
+            if(t.Live && cfg.MaxActionSpeed>0 && (!t.Speed.HasValue || Math.Abs(t.Speed.Value)>cfg.MaxActionSpeed)) return "Действие заблокировано: скорость выше заданной";
+            return null;
+        };
+        Telemetry.Updated += t =>
+        {
+            Ride.Observe(t);
+            if(RouteVoting.Finish() is string result) { Log.Info("Маршрут",result); _=SendChatAsync(result); }
+        };
+        Ride.Notice += message =>
+        {
+            Log.Info("Рейс",message);
+            if(Settings.Advanced.GameAnnouncements && IsRunning) _=SendChatAsync(message);
+        };
         Runner.RedemptionResult = OnRedemptionResultAsync;
         Runner.ActionStarted += OnActionStarted;
         Runner.CurrentChanged += () => { if (Runner.Current == null) OverlayState.Clear(); };
+    }
+
+    public void StartTelemetry() => Telemetry.Start();
+    public void DisposeTelemetry() => Telemetry.Dispose();
+    public async Task<bool> StartRoutePollAsync(string[] cities,int seconds)
+    {
+        if(!RouteVoting.Start(cities,seconds)) return false;
+        var choices=RouteVoting.Snapshot().Cities;
+        await SendChatAsync("Выбираем город: "+string.Join(" | ",choices.Select((x,i)=>$"!маршрут {i+1} {x}")));
+        return true;
     }
 
     public void Start()
@@ -48,9 +82,13 @@ public sealed class BotService
         _cts = new CancellationTokenSource();
         var ct = _cts.Token;
         IsRunning = true;
+        Runner.SetPaused(false);
         Report.Reset();
+        Ride.Reset();
         StatsStore.Instance.ResetSession();
-        var list = new List<Task> { Task.Run(() => Runner.RunAsync(ct)) };
+        var oldTest=_testRunner;
+        _testCts?.Cancel();
+        var list = new List<Task> { Task.Run(async () => { if(oldTest!=null) {try{await oldTest;}catch(OperationCanceledException){}} await Runner.RunAsync(ct); }) };
 
         var tw = Settings.Twitch;
         if (string.IsNullOrWhiteSpace(tw.ClientId) || string.IsNullOrWhiteSpace(tw.ClientSecret))
@@ -84,10 +122,11 @@ public sealed class BotService
         if (!IsRunning) return;
         IsRunning = false;
         VoteState.Cancel();
+        RouteVoting.Cancel();
         try { await Task.WhenAny(ResetPricesAsync(), Task.Delay(5000)); } catch { /* ignore */ }
         try { _cts?.Cancel(); } catch { /* ignore */ }
         await Runner.StopAllAsync();
-        if (Report.HasData) SaveReport();
+        if (Report.HasData || Ride.Distance>0 || Ride.Summary().TasksCompleted>0) SaveReport();
         try { await Task.WhenAny(Task.WhenAll(_tasks), Task.Delay(3000)); } catch { /* ignore */ }
         Keys.ReleaseAll();
         TwitchState = ConnState.Off; DonationState = ConnState.Off;
@@ -256,7 +295,7 @@ public sealed class BotService
         var id = _api?.UserId ?? "";
         var list = new List<EventSubscription>();
         if (id.Length == 0) return list;
-        if (g.ChatCommands || g.VoteEnabled)
+        if (g.ChatCommands || g.VoteEnabled || Settings.Advanced.InfoCommands || Settings.Advanced.ChatTasks)
             list.Add(new EventSubscription("channel.chat.message", "1",
                 new Dictionary<string, string> { ["broadcaster_user_id"] = id, ["user_id"] = id }));
         if (g.SubReward.Length > 0)
@@ -334,11 +373,36 @@ public sealed class BotService
     {
         if (!ev.TryGetProperty("message", out var m) || m.ValueKind != JsonValueKind.Object) return;
         var text = Str(m, "text").Trim().ToLowerInvariant();
+        if (IsBlocked(Str(ev,"chatter_user_name"))) return;
+        if (text.StartsWith("!маршрут ",StringComparison.Ordinal) && int.TryParse(text.Substring("!маршрут ".Length),out var route))
+        { RouteVoting.Cast(Str(ev,"chatter_user_id"),route); return; }
+        if (Settings.Advanced.ChatTasks && text.StartsWith("!задание ",StringComparison.Ordinal) &&
+            int.TryParse(text.Substring("!задание ".Length),out var taskIndex) && taskIndex>=1 && taskIndex<=RideProgress.Tasks.Length)
+        {
+            if ((DateTime.UtcNow-_lastTaskCmd).TotalMinutes>=3) { _lastTaskCmd=DateTime.UtcNow; Ride.SetTask(taskIndex-1); }
+            return;
+        }
+        if (Settings.Advanced.InfoCommands && new[]{"!скорость","!груз","!маршрут","!топливо","!достижения","!задание"}.Contains(text))
+        {
+            if ((DateTime.UtcNow-_lastInfoCmd).TotalSeconds<15) return;
+            _lastInfoCmd=DateTime.UtcNow;
+            var t=Telemetry.Current;
+            string msg=text switch
+            {
+                "!достижения"=>Ride.Achievements,
+                "!задание"=>Ride.TaskText+" | "+string.Join(" | ",RideProgress.Tasks.Select((x,i)=>$"{i+1}: {x}")),
+                _ when !t.Live=>"Телеметрия ETS2 пока недоступна",
+                "!скорость"=>t.SpeedText, "!груз"=>t.Cargo.Length>0?t.Cargo:"Нет данных о грузе",
+                "!маршрут"=>t.Route, "!топливо"=>t.Fuel, _=>""
+            };
+            await SendChatAsync(msg); return;
+        }
         if (text.Length >= 2 && text[0] == '!' && text[1] >= '1' && text[1] <= '9' && (text.Length == 2 || text[2] == ' '))
         {
             if (!IsBlocked(Str(ev, "chatter_user_name"))) VoteState.Cast(Str(ev, "chatter_user_id"), text[1] - '0');
             return;
         }
+        if (!Settings.General.ChatCommands) return;
         bool cmd = false;
         foreach (var c in new[] { "!награды", "!rewards" })
             if (text == c || text.StartsWith(c + " ")) cmd = true;
@@ -578,7 +642,7 @@ public sealed class BotService
     {
         try
         {
-            var path = Report.Save(Settings.Donations.BaseCurrency);
+            var path = Report.Save(Settings.Donations.BaseCurrency,Ride.Summary());
             Log.Ok("Отчёт", "Сохранён: " + path);
             return path;
         }

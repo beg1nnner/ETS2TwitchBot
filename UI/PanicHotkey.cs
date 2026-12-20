@@ -14,7 +14,7 @@ public sealed class PanicHotkey : IDisposable
     private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
 
     private const int WM_HOTKEY = 0x0312;
-    private const int HotkeyId = 0x4E57;
+    private readonly int HotkeyId;
     private const uint MOD_ALT = 0x1, MOD_CONTROL = 0x2, MOD_SHIFT = 0x4, MOD_WIN = 0x8, MOD_NOREPEAT = 0x4000;
 
     private readonly IntPtr _hwnd;
@@ -22,8 +22,9 @@ public sealed class PanicHotkey : IDisposable
     private readonly Action _onPressed;
     private bool _registered;
 
-    public PanicHotkey(System.Windows.Window window, Action onPressed)
+    public PanicHotkey(System.Windows.Window window, Action onPressed, int hotkeyId = 0x4E57)
     {
+        HotkeyId = hotkeyId;
         _onPressed = onPressed;
         _hwnd = new WindowInteropHelper(window).EnsureHandle();
         _source = HwndSource.FromHwnd(_hwnd);
